@@ -1,0 +1,5 @@
+node_modules/
+dist/
+test-bills/
+.test-bills/
+phone-grain-check.png
