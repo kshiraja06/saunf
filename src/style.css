@@ -40,11 +40,7 @@ body,
 body {
   min-height: 100vh;
   display: block;
-  background:
-    radial-gradient(ellipse at 82% 18%, rgba(123, 79, 62, 0.84) 0%, transparent 34%),
-    radial-gradient(ellipse at 10% 82%, rgba(91, 58, 55, 0.96) 0%, transparent 42%),
-    radial-gradient(ellipse at 76% 92%, rgba(39, 47, 76, 0.92) 0%, transparent 48%),
-    linear-gradient(145deg, #26314c 0%, #3d2937 43%, #5a3931 100%);
+  background: #202020;
   overflow-x: hidden;
 }
 
@@ -108,11 +104,7 @@ select:focus-visible,
 @media (max-width: 600px) {
   body {
     display: block;
-    background:
-      radial-gradient(ellipse at 82% 18%, rgba(123, 79, 62, 0.84) 0%, transparent 34%),
-      radial-gradient(ellipse at 10% 82%, rgba(91, 58, 55, 0.96) 0%, transparent 42%),
-      radial-gradient(ellipse at 76% 92%, rgba(39, 47, 76, 0.92) 0%, transparent 48%),
-      linear-gradient(145deg, #26314c 0%, #3d2937 43%, #5a3931 100%);
+    background: #202020;
   }
 
   .app-shell {

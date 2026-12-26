@@ -60,11 +60,21 @@ function persistState() {
     claimPhase: state.claimPhase,
     resolutions: state.resolutions,
   };
-  localStorage.setItem(storageKey, JSON.stringify(savedState));
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(savedState));
+  } catch (error) {
+    console.error("Could not save bill state", error);
+  }
 }
 
 function restoreState() {
-  const rawState = localStorage.getItem(storageKey);
+  let rawState;
+  try {
+    rawState = localStorage.getItem(storageKey);
+  } catch (error) {
+    console.error("Could not access saved bill state", error);
+    return;
+  }
   if (!rawState) return;
 
   let savedState;
@@ -78,7 +88,7 @@ function restoreState() {
     throw error;
   }
 
-  const validSteps = steps.map((step) => step.id);
+  const validSteps = ["setup", "review", "claim", "resolve", "split"];
   if (
     !savedState ||
     typeof savedState !== "object" ||
@@ -1146,6 +1156,32 @@ function refreshClaimButtons() {
   }
 }
 
+function commitCurrentClaim() {
+  const name = state.currentName.trim();
+  if (!name) return false;
+
+  const existingPerson = state.editingPersonId
+    ? state.people.find((person) => person.id === state.editingPersonId)
+    : state.people.find((person) => person.name.toLowerCase() === name.toLowerCase());
+
+  if (existingPerson) {
+    existingPerson.name = name;
+    existingPerson.claims = [...state.currentClaims];
+  } else {
+    state.people.push({
+      id: crypto.randomUUID(),
+      name,
+      claims: [...state.currentClaims],
+    });
+  }
+
+  state.currentName = "";
+  state.currentClaims = [];
+  state.editingPersonId = null;
+  state.claimPhase = "pass";
+  return true;
+}
+
 function handleAction(event) {
   const button = event.target.closest("[data-action]");
   if (!button) return;
@@ -1255,31 +1291,18 @@ function handleAction(event) {
   }
 
   if (action === "save-claim") {
-    const name = state.currentName.trim();
-    if (!name) {
+    if (!state.currentName.trim()) {
       showError("#claim-error", "add your name before choosing items.");
       document.querySelector("#claim-name")?.focus();
       return;
     }
-    const existingPerson = state.people.find((person) => person.id === state.editingPersonId);
-    if (existingPerson) {
-      existingPerson.claims = [...state.currentClaims];
-    } else {
-      state.people.push({
-        id: crypto.randomUUID(),
-        name,
-        claims: [...state.currentClaims],
-      });
-    }
-    state.currentName = "";
-    state.currentClaims = [];
-    state.editingPersonId = null;
-    state.claimPhase = "pass";
+    commitCurrentClaim();
     render();
     document.querySelector("#claim-name")?.focus();
   }
 
   if (action === "finish-claims") {
+    commitCurrentClaim();
     const unclaimed = state.items.filter(
       (item) => !state.people.some((person) => person.claims.includes(item.id)),
     );
