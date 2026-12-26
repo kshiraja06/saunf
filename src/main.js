@@ -41,6 +41,7 @@ const state = {
   currentClaims: [],
   editingPersonId: null,
   claimPhase: "pass",
+  returnToClaimFromEdit: false,
   resolutions: {},
 };
 
@@ -58,6 +59,7 @@ function persistState() {
     currentClaims: state.currentClaims,
     editingPersonId: state.editingPersonId,
     claimPhase: state.claimPhase,
+    returnToClaimFromEdit: state.returnToClaimFromEdit,
     resolutions: state.resolutions,
   };
   try {
@@ -626,13 +628,13 @@ function renderReview() {
 
   return shell(`
     <section class="intro">
-      <h1 class="review-heading">check your items.</h1>
-      <p class="supporting">click on an item to edit.</p>
+      <h1 class="review-heading">are all the items from your bill here?</h1>
+      <p class="supporting">add, remove or modify items if needed.</p>
     </section>
 
     <form id="bill-form" class="form-stack">
       <div class="bill-list" id="bill-list">${items}</div>
-      <button class="text-button add-item" type="button" data-action="add-item">+ add item</button>
+      <button class="button button-secondary add-item" type="button" data-action="add-item">+ add item</button>
       <div class="charges editable-charges">
         <label class="field compact-field">
           <span>tax (%)</span>
@@ -717,6 +719,7 @@ function renderClaim() {
       <div class="plate-grid">${itemRows}</div>
       <div class="bottom-actions">
         <button class="button button-primary" type="button" data-action="save-claim">pass the phone !</button>
+        <button class="text-button finish-button" type="button" data-action="edit-bill">edit bill</button>
         ${state.people.length ? `<button class="text-button finish-button" type="button" data-action="finish-claims">finish split</button>` : ""}
       </div>
     </div>
@@ -743,7 +746,6 @@ function renderResolve() {
               <label class="sr-only" for="resolve-${item.id}">How should ${escapeHtml(item.name)} be assigned?</label>
               <select id="resolve-${item.id}" data-resolution-id="${item.id}">
                 <option value="split">split across everyone</option>
-                <option value="payer">host: ${escapeHtml(state.payerName)}</option>
                 ${peopleOptions}
               </select>
             </div>
@@ -1017,10 +1019,18 @@ function bindEvents() {
         return;
       }
       Object.assign(state, result.values);
-      const payer = state.people.find((person) => person.name.toLowerCase() === state.payerName.toLowerCase());
-      state.editingPersonId = payer?.id || null;
-      state.currentName = state.payerName;
-      state.currentClaims = payer ? [...payer.claims] : [];
+      const validItemIds = new Set(state.items.map((item) => item.id));
+      state.people.forEach((person) => {
+        person.claims = person.claims.filter((itemId) => validItemIds.has(itemId));
+      });
+      state.currentClaims = state.currentClaims.filter((itemId) => validItemIds.has(itemId));
+      if (!state.returnToClaimFromEdit) {
+        const payer = state.people.find((person) => person.name.toLowerCase() === state.payerName.toLowerCase());
+        state.editingPersonId = payer?.id || null;
+        state.currentName = state.payerName;
+        state.currentClaims = payer ? [...payer.claims] : [];
+      }
+      state.returnToClaimFromEdit = false;
       state.claimPhase = "plates";
       state.step = "claim";
       render();
@@ -1299,6 +1309,12 @@ function handleAction(event) {
     commitCurrentClaim();
     render();
     document.querySelector("#claim-name")?.focus();
+  }
+
+  if (action === "edit-bill") {
+    state.returnToClaimFromEdit = true;
+    state.step = "review";
+    render();
   }
 
   if (action === "finish-claims") {
