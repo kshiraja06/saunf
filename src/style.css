@@ -41,10 +41,9 @@ body {
   min-height: 100vh;
   display: block;
   background-color: #202034;
-  background-image: url("./assets/background.png");
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
+  background-image:
+    radial-gradient(ellipse at 50% 20%, rgba(69, 70, 94, 0.24), transparent 62%),
+    linear-gradient(135deg, #202543 0%, #1d2037 48%, #242034 100%);
   overflow-x: hidden;
 }
 
@@ -57,7 +56,16 @@ body {
 }
 
 body::before {
-  display: none;
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background-image: url("./assets/background.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  content: "";
+  opacity: 0.42;
+  pointer-events: none;
 }
 
 button,
