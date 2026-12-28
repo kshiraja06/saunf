@@ -571,7 +571,7 @@ function shell(content) {
 function renderSetup() {
   return shell(`
     <section class="intro setup-intro">
-      <h1>let’s split your bill.</h1>
+      <h1>yum.<br>let’s split<br>your bill.</h1>
     </section>
 
     <form id="setup-form" class="form-stack">
@@ -730,26 +730,49 @@ function renderResolve() {
   const unclaimedItems = state.items.filter(
     (item) => !state.people.some((person) => person.claims.includes(item.id)),
   );
-  const peopleOptions = state.people
-    .map((person) => `<option value="person:${person.id}">${escapeHtml(person.name)}</option>`)
-    .join("");
 
   const resolutionRows = unclaimedItems.length
     ? unclaimedItems
         .map(
-          (item) => `
-            <div class="resolve-row">
-              <div>
-                <strong>${escapeHtml(item.name)}</strong>
-                <span>${formatMoney(item.price)}</span>
+          (item) => {
+            const resolution = state.resolutions[item.id] || "split";
+            const selectedIds = resolution.startsWith("person:")
+              ? resolution.slice(7).split(",").filter(Boolean)
+              : [];
+            const summary = resolution === "split"
+              ? "split across everyone"
+              : state.people
+                  .filter((person) => selectedIds.includes(person.id))
+                  .map((person) => person.name)
+                  .join(", ") || "split across everyone";
+            const peopleOptions = state.people
+              .map((person) => `
+                <label class="resolve-option">
+                  <input type="checkbox" data-resolution-id="${item.id}" data-person-id="${person.id}" ${selectedIds.includes(person.id) ? "checked" : ""} />
+                  <span>${escapeHtml(person.name)}</span>
+                </label>
+              `)
+              .join("");
+
+            return `
+              <div class="resolve-row">
+                <div>
+                  <strong>${escapeHtml(item.name)}</strong>
+                  <span>${formatMoney(item.price)}</span>
+                </div>
+                <details class="resolve-picker" data-resolution-picker="${item.id}">
+                  <summary>${escapeHtml(summary)}</summary>
+                  <div class="resolve-options">
+                    <label class="resolve-option">
+                      <input type="checkbox" data-resolution-id="${item.id}" data-split-all ${resolution === "split" ? "checked" : ""} />
+                      <span>split across everyone</span>
+                    </label>
+                    ${peopleOptions}
+                  </div>
+                </details>
               </div>
-              <label class="sr-only" for="resolve-${item.id}">How should ${escapeHtml(item.name)} be assigned?</label>
-              <select id="resolve-${item.id}" data-resolution-id="${item.id}">
-                <option value="split">split across everyone</option>
-                ${peopleOptions}
-              </select>
-            </div>
-          `,
+            `;
+          },
         )
         .join("")
     : `<p class="empty-note">Every item has a claim.</p>`;
@@ -808,7 +831,9 @@ function getSplit() {
       if (resolution === "payer") {
         recipients = [ensurePayer()];
       } else if (resolution.startsWith("person:")) {
-        recipients = people.filter((person) => person.id === resolution.slice(7));
+        const personIds = resolution.slice(7).split(",").filter(Boolean);
+        recipients = people.filter((person) => personIds.includes(person.id));
+        if (!recipients.length) recipients = people;
       } else {
         recipients = people;
       }
@@ -1063,9 +1088,37 @@ function bindEvents() {
     });
   });
 
-  app.querySelectorAll("[data-resolution-id]").forEach((select) => {
-    select.addEventListener("change", () => {
-      state.resolutions[select.dataset.resolutionId] = select.value;
+  app.querySelectorAll("[data-resolution-id][data-person-id], [data-resolution-id][data-split-all]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const itemId = input.dataset.resolutionId;
+      const picker = app.querySelector(`[data-resolution-picker="${itemId}"]`);
+      const splitAll = picker?.querySelector("[data-split-all]");
+      const personInputs = [...(picker?.querySelectorAll("[data-person-id]") || [])];
+
+      if (input.dataset.splitAll) {
+        if (input.checked) personInputs.forEach((personInput) => { personInput.checked = false; });
+        state.resolutions[itemId] = "split";
+      } else {
+        if (input.checked) {
+          if (splitAll) splitAll.checked = false;
+        }
+        const selectedIds = personInputs.filter((personInput) => personInput.checked).map((personInput) => personInput.dataset.personId);
+        state.resolutions[itemId] = selectedIds.length ? `person:${selectedIds.join(",")}` : "split";
+        if (!selectedIds.length && splitAll) splitAll.checked = true;
+      }
+
+      const summary = picker?.querySelector("summary");
+      if (summary) {
+        if (state.resolutions[itemId] === "split") {
+          summary.textContent = "split across everyone";
+        } else {
+          const selectedNames = personInputs
+            .filter((personInput) => personInput.checked)
+            .map((personInput) => personInput.nextElementSibling?.textContent || "")
+            .filter(Boolean);
+          summary.textContent = selectedNames.join(", ");
+        }
+      }
       persistState();
     });
   });
@@ -1332,9 +1385,6 @@ function handleAction(event) {
   }
 
   if (action === "lock") {
-    app.querySelectorAll("[data-resolution-id]").forEach((select) => {
-      state.resolutions[select.dataset.resolutionId] = select.value;
-    });
     state.step = "split";
     render();
   }
